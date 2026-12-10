@@ -5,8 +5,8 @@ import 'package:photo_manager/photo_manager.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:video_player/video_player.dart';
 
-/// Cambia a true si quieres que la app muestre SOLO videos
-const bool kSoloVideos = false;
+/// true = solo videos | false = fotos y videos
+const bool kSoloVideos = true;
 const RequestType kTipo =
     kSoloVideos ? RequestType.video : RequestType.common;
 
@@ -235,6 +235,8 @@ class _SwipePageState extends State<SwipePage> {
     int failed = 0;
     int done = 0;
     String lastError = '';
+    int freed = 0;
+    final sizes = <String, int>{}; // peso de lo que se elimina (sin contar movidos)
     final total = _history.where((d) => d.type != 'keep').length;
     try {
       for (final d in _history) {
@@ -243,6 +245,10 @@ class _SwipePageState extends State<SwipePage> {
         if (mounted) setState(() => _status = 'Procesando $done de $total');
         if (d.type == 'delete') {
           idsToDelete.add(d.asset.id);
+          try {
+            final f = await d.asset.originFile;
+            if (f != null) sizes[d.asset.id] = await f.length();
+          } catch (_) {}
         } else if (d.type == 'album') {
           try {
             AssetEntity? saved;
@@ -280,7 +286,10 @@ class _SwipePageState extends State<SwipePage> {
         }
       }
       if (idsToDelete.isNotEmpty) {
-        await PhotoManager.editor.deleteWithIds(idsToDelete);
+        final deleted = await PhotoManager.editor.deleteWithIds(idsToDelete);
+        for (final id in deleted) {
+          freed += sizes[id] ?? 0;
+        }
       }
     } catch (e) {
       lastError = e.toString();
@@ -296,11 +305,37 @@ class _SwipePageState extends State<SwipePage> {
     await _loadMore();
     if (!mounted) return;
     setState(() => _applying = false);
-    final msg = failed > 0 || lastError.isNotEmpty
-        ? 'Listo, pero hubo $failed fallas. Último error: $lastError'
-        : 'Listo: $moved movidos, ${idsToDelete.length - moved} eliminados';
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text(msg), duration: const Duration(seconds: 8)),
+    final totalFreed = (_prefs.getInt('freed') ?? 0) + freed;
+    await _prefs.setInt('freed', totalFreed);
+    if (!mounted) return;
+    final problems = failed > 0 || lastError.isNotEmpty
+        ? '\n\nHubo $failed fallas. Último error: $lastError'
+        : '';
+    await showDialog<void>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('¡Listo!'),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(
+              _bytes(freed),
+              style: const TextStyle(fontSize: 40, fontWeight: FontWeight.bold),
+            ),
+            const Text('liberados'),
+            const SizedBox(height: 12),
+            Text('$moved movidos a álbumes'),
+            Text('Total liberado con la app: ${_bytes(totalFreed)}'),
+            if (problems.isNotEmpty) Text(problems),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: const Text('Cerrar'),
+          ),
+        ],
+      ),
     );
   }
 
@@ -483,6 +518,12 @@ class _SwipePageState extends State<SwipePage> {
           ),
         ),
       );
+}
+
+String _bytes(int b) {
+  if (b >= 1073741824) return '${(b / 1073741824).toStringAsFixed(2)} GB';
+  if (b >= 1048576) return '${(b / 1048576).toStringAsFixed(1)} MB';
+  return '${(b / 1024).toStringAsFixed(0)} KB';
 }
 
 String _fmt(Duration d) {
