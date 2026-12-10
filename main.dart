@@ -5,6 +5,11 @@ import 'package:photo_manager/photo_manager.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:video_player/video_player.dart';
 
+/// Cambia a true si quieres que la app muestre SOLO videos
+const bool kSoloVideos = false;
+const RequestType kTipo =
+    kSoloVideos ? RequestType.video : RequestType.common;
+
 void main() => runApp(const MyApp());
 
 class MyApp extends StatelessWidget {
@@ -12,7 +17,7 @@ class MyApp extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => MaterialApp(
-        title: 'Limpia tu galería',
+        title: 'Limpia Videos',
         debugShowCheckedModeBanner: false,
         theme: ThemeData.dark(useMaterial3: true),
         home: const SwipePage(),
@@ -73,7 +78,7 @@ class _SwipePageState extends State<SwipePage> {
       return;
     }
     final paths = await PhotoManager.getAssetPathList(
-      type: RequestType.common, // fotos + videos
+      type: kTipo, // fotos + videos
       onlyAll: true,
     );
     if (paths.isNotEmpty) _all = paths.first;
@@ -88,7 +93,7 @@ class _SwipePageState extends State<SwipePage> {
 
   Future<void> _loadAlbums() async {
     final paths = await PhotoManager.getAssetPathList(
-      type: RequestType.common,
+      type: kTipo,
       onlyAll: false,
     );
     _albums = paths.map((p) => p.name).toList();
@@ -326,7 +331,7 @@ class _SwipePageState extends State<SwipePage> {
     final pending = _history.where((d) => d.type != 'keep').length;
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Limpia tu galería'),
+        title: const Text('Limpia Videos'),
         actions: [
           TextButton(
             onPressed: (pending == 0 || _applying) ? null : _apply,

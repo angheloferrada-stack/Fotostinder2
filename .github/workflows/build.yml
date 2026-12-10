@@ -18,13 +18,14 @@ jobs:
           channel: stable
       - name: Crear proyecto
         run: |
-          flutter create --platforms=android --project-name limpia_galeria app
+          flutter create --platforms=android --org com.anghelo --project-name limpia_videos app
           cp main.dart app/lib/main.dart
       - name: Paquetes y permisos
         working-directory: app
         run: |
           flutter pub add photo_manager video_player shared_preferences
           M=android/app/src/main/AndroidManifest.xml
+          sed -i 's|android:label="[^"]*"|android:label="Limpia Videos"|' $M
           sed -i '/<application/i <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" android:maxSdkVersion="32"/>' $M
           sed -i '/<application/i <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" android:maxSdkVersion="29"/>' $M
           sed -i '/<application/i <uses-permission android:name="android.permission.READ_MEDIA_IMAGES"/>' $M
@@ -32,8 +33,10 @@ jobs:
           sed -i '/<application/i <uses-permission android:name="android.permission.ACCESS_MEDIA_LOCATION"/>' $M
       - name: Compilar
         working-directory: app
-        run: flutter build apk --release
+        run: |
+          flutter build apk --release
+          cp build/app/outputs/flutter-apk/app-release.apk ../limpia-videos.apk
       - uses: softprops/action-gh-release@v2
         with:
           tag_name: v${{ github.run_number }}
-          files: app/build/app/outputs/flutter-apk/app-release.apk
+          files: limpia-videos.apk
